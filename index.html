@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html>
+<head>
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Cinemateca AR</title>
+
+<script src="https://aframe.io/releases/1.6.0/aframe.min.js"></script>
+
+<script src="https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-aframe.prod.js"></script>
+
+<script src="https://cdn.jsdelivr.net/gh/c-frame/aframe-extras@7.5.4/dist/aframe-extras.min.js"></script>
+
+
+<style>
+
+body {
+  margin:0;
+  overflow:hidden;
+}
+
+
+#recordButton {
+
+  position: fixed;
+  bottom: 30px;
+  left: 50%;
+
+  transform: translateX(-50%);
+
+  z-index: 99999;
+
+  padding: 15px 30px;
+
+  border-radius: 30px;
+
+  border: none;
+
+  font-size: 20px;
+
+  background:white;
+
+}
+
+</style>
+
+</head>
+
+
+<body>
+
+
+<button id="recordButton">
+🔴 REC
+</button>
+
+<canvas id="recordCanvas" style="display:none;"></canvas>
+
+
+<a-scene
+
+  mindar-image="
+    imageTargetSrc: ./image-targets/10.mind;
+    filterMinCF: 0.0001;
+    filterBeta: 0.001;
+  "
+
+  color-space="sRGB"
+
+ renderer="colorManagement: true, physicallyCorrectLights, alpha: true"
+
+  vr-mode-ui="enabled: false"
+
+  device-orientation-permission-ui="enabled: false">
+
+
+
+<a-light
+  type="ambient"
+  intensity="0.5">
+</a-light>
+
+
+<a-light
+  type="directional"
+  position="0 1 1"
+  intensity="0.5">
+</a-light>
+
+
+<a-light
+  type="directional"
+  position="0 -1 0.5"
+  intensity="0.3">
+</a-light>
+
+
+
+<a-camera
+  position="0 0 0"
+  look-controls="enabled: false">
+</a-camera>
+
+
+
+<a-entity mindar-image-target="targetIndex:0">
+
+
+<a-gltf-model
+
+  id="modelo"
+
+  src="./assets/4.glb"
+
+  position="0 -0.6 0"
+
+  rotation="0 0 0"
+
+  scale="0.15 0.15 0.15"
+
+  animation-mixer="loop: once; clampWhenFinished: true">
+
+</a-gltf-model>
+
+
+</a-entity>
+
+
+
+</a-scene>
+
+
+
+
+
+<script>
+
+
+const modelo = document.querySelector("#modelo");
+
+
+modelo.addEventListener("model-loaded", () => {
+
+
+const mixer = modelo.components["animation-mixer"];
+
+
+if (!mixer) {
+
+console.log("No se encontró animation-mixer");
+
+return;
+
+}
+
+
+
+modelo.addEventListener("animation-finished", () => {
+
+
+console.log("Animación terminada");
+
+
+setTimeout(()=>{
+
+
+console.log("Reiniciando animación");
+
+
+mixer.stopAction();
+
+mixer.playAction();
+
+
+},5000);
+
+
+
+});
+
+
+});
+
+
+
+</script>
+
+
+
+
+
+
+<script>
+
+const button = document.querySelector("#recordButton");
+
+let recorder;
+let chunks=[];
+
+
+button.onclick = ()=>{
+
+
+const scene=document.querySelector("a-scene");
+
+const arCanvas=scene.renderer.domElement;
+
+const video=document.querySelector("video");
+
+
+const recordCanvas=document.querySelector("#recordCanvas");
+
+
+recordCanvas.width=arCanvas.width;
+recordCanvas.height=arCanvas.height;
+
+
+const ctx=recordCanvas.getContext("2d");
+
+
+
+const stream=recordCanvas.captureStream(30);
+
+
+
+recorder=new MediaRecorder(
+stream,
+{
+mimeType:"video/webm"
+}
+);
+
+
+
+recorder.ondataavailable=e=>{
+
+if(e.data.size>0)
+chunks.push(e.data);
+
+};
+
+
+
+recorder.onstop=()=>{
+
+
+const blob=new Blob(
+chunks,
+{
+type:"video/webm"
+}
+);
+
+
+const url=URL.createObjectURL(blob);
+
+
+const a=document.createElement("a");
+
+a.href=url;
+
+a.download="cinemateca-ar.webm";
+
+a.click();
+
+
+chunks=[];
+
+};
+
+
+
+function draw(){
+
+ctx.clearRect(
+0,
+0,
+recordCanvas.width,
+recordCanvas.height
+);
+
+
+// cámara
+if(video){
+
+ctx.drawImage(
+video,
+0,
+0,
+recordCanvas.width,
+recordCanvas.height
+);
+
+}
+
+
+// 3D
+ctx.drawImage(
+arCanvas,
+0,
+0,
+recordCanvas.width,
+recordCanvas.height
+);
+
+
+
+requestAnimationFrame(draw);
+
+
+}
+
+
+
+draw();
+
+
+recorder.start();
+
+
+button.innerHTML="⏹ Grabando";
+
+
+
+setTimeout(()=>{
+
+recorder.stop();
+
+button.innerHTML="🔴 REC";
+
+
+},7000);
+
+
+
+};
+
+
+</script>
+</body>
+
+</html>
